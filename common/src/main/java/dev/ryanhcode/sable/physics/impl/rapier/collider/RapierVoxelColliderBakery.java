@@ -8,7 +8,6 @@ import dev.ryanhcode.sable.companion.math.JOMLConversion;
 import dev.ryanhcode.sable.physics.chunk.VoxelNeighborhoodState;
 import dev.ryanhcode.sable.physics.config.block_properties.PhysicsBlockPropertyHelper;
 import dev.ryanhcode.sable.physics.impl.rapier.Rapier3D;
-import net.minecraft.Util;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.state.BlockState;
@@ -17,7 +16,10 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3d;
 
-import java.util.function.Function;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
 
 /**
  * A collider bakery that creates and caches collision shapes for blocks in Rapier
@@ -26,7 +28,8 @@ import java.util.function.Function;
  */
 public class RapierVoxelColliderBakery {
     private final @NotNull BlockGetter level;
-    private final Function<BlockState, RapierVoxelColliderData> blockPhysicsDataBuilder = Util.memoize(this::buildPhysicsDataForBlock);
+    private final Map<BlockState, RapierVoxelColliderData> blockPhysicsDataCache = new HashMap<>();
+    private final ThreadLocal<Set<BlockState>> buildingStates = ThreadLocal.withInitial(HashSet::new);
 
     /**
      * Creates a new level collider for the given level
@@ -95,7 +98,29 @@ public class RapierVoxelColliderBakery {
      * @return the physics data ID for the block at the given position, or null for empty
      */
     public @Nullable RapierVoxelColliderData getPhysicsDataForBlock(final BlockState state) {
-        final RapierVoxelColliderData data = this.blockPhysicsDataBuilder.apply(state);
+        RapierVoxelColliderData data = this.blockPhysicsDataCache.get(state);
+        if (data == null) {
+            synchronized (this.blockPhysicsDataCache) {
+                data = this.blockPhysicsDataCache.get(state);
+                if (data == null) {
+                    final Set<BlockState> building = this.buildingStates.get();
+                    if (!building.add(state)) {
+                        data = RapierVoxelColliderData.EMPTY;
+                    } else {
+                        try {
+                            data = this.buildPhysicsDataForBlock(state);
+                            this.blockPhysicsDataCache.put(state, data);
+                        } finally {
+                            building.remove(state);
+                            if (building.isEmpty()) {
+                                this.buildingStates.remove();
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         return data == RapierVoxelColliderData.EMPTY ? null : data;
     }
 }
