@@ -649,6 +649,14 @@ public class RapierPhysicsPipeline implements PhysicsPipeline {
             return (T) RapierFreeConstraintHandle.create(this.level, sublevelA, sublevelB, config);
         }
 
+        if (configuration instanceof final dev.ryanhcode.sable.api.physics.constraint.FreeConstraintConfiguration config) {
+            return (T) RapierFreeConstraintHandle.create(this.level, sublevelA, sublevelB, new FreeConstraintConfiguration(
+                    config.pos1(),
+                    config.pos2(),
+                    config.orientation()
+            ));
+        }
+
         if (configuration instanceof final GenericConstraintConfiguration config) {
             return (T) RapierGenericConstraintHandle.create(this.level, sublevelA, sublevelB, config);
         }

@@ -1,10 +1,8 @@
 package dev.ryanhcode.sable.api.physics.constraint.free;
 
-import dev.ryanhcode.sable.api.physics.constraint.PhysicsConstraintHandle;
-
 /**
  * A free constraint between two bodies
  */
-public interface FreeConstraintHandle extends PhysicsConstraintHandle {
+public interface FreeConstraintHandle extends dev.ryanhcode.sable.api.physics.constraint.FreeConstraintHandle {
 
 }
